@@ -18,6 +18,7 @@
   let isLoading = true;
   let filterText = '';
   let openMenuCardId = null;
+  let editingId = null;
 
   document.addEventListener('DOMContentLoaded', () => {
     wireEvents();
@@ -161,51 +162,9 @@
   }
 
   function startEdit(entry){
-    // Render edit inline by replacing card content area with inputs; saved through events
-    const card = document.querySelector(`[data-id="${entry.id}"]`);
-    if (!card) return;
-    const content = card.querySelector('.content');
-    const actions = card.querySelector('.card-actions');
-    if (!content || !actions) return;
-
-    content.innerHTML = '';
-    const fields = document.createElement('div');
-    fields.className = 'edit-fields';
-    const labelRow = document.createElement('div');
-    const labelInputEdit = document.createElement('input');
-    labelInputEdit.value = entry.label;
-    labelRow.appendChild(labelInputEdit);
-    const valueRow = document.createElement('div');
-    const valueInputEdit = document.createElement('textarea');
-    valueInputEdit.rows = 3;
-    valueInputEdit.value = entry.value;
-    valueRow.appendChild(valueInputEdit);
-    const buttonsRow = document.createElement('div');
-    buttonsRow.className = 'edit-row';
-    const saveBtn = document.createElement('button');
-    saveBtn.className = 'small-btn save';
-    saveBtn.textContent = 'Save';
-    const cancelBtn = document.createElement('button');
-    cancelBtn.className = 'small-btn';
-    cancelBtn.textContent = 'Cancel';
-    buttonsRow.appendChild(saveBtn);
-    buttonsRow.appendChild(cancelBtn);
-    fields.appendChild(labelRow);
-    fields.appendChild(valueRow);
-    fields.appendChild(buttonsRow);
-    content.appendChild(fields);
-
-    const original = { label: entry.label, value: entry.value };
-
-    saveBtn.addEventListener('click', async () => {
-      const updated = entries.map(e => e.id === entry.id ? { ...e, label: labelInputEdit.value.trim(), value: valueInputEdit.value.trim() } : e);
-      await saveEntries(updated);
-      showToast('Saved', 'success');
-    });
-    cancelBtn.addEventListener('click', () => {
-      // Re-render to restore card
-      render();
-    });
+    openMenuCardId = null;
+    editingId = entry.id;
+    render();
   }
 
   function handleDragStart(e, entry){
@@ -266,20 +225,60 @@
 
       const content = document.createElement('div');
       content.className = 'content';
-      const title = document.createElement('h3');
-      title.className = 'card-title';
-      title.textContent = entry.label;
-      if (entry.pinned){
-        const pinBadge = document.createElement('span');
-        pinBadge.className = 'pin-badge';
-        pinBadge.textContent = 'PINNED';
-        title.appendChild(pinBadge);
+      const isEditing = editingId === entry.id;
+      if (!isEditing) {
+        const title = document.createElement('h3');
+        title.className = 'card-title';
+        title.textContent = entry.label;
+        if (entry.pinned){
+          const pinBadge = document.createElement('span');
+          pinBadge.className = 'pin-badge';
+          pinBadge.textContent = 'PINNED';
+          title.appendChild(pinBadge);
+        }
+        const val = document.createElement('div');
+        val.className = 'card-value';
+        val.textContent = truncate(entry.value);
+        content.appendChild(title);
+        content.appendChild(val);
+      } else {
+        const fields = document.createElement('div');
+        fields.className = 'edit-fields';
+        const labelRow = document.createElement('div');
+        const labelInputEdit = document.createElement('input');
+        labelInputEdit.value = entry.label;
+        labelRow.appendChild(labelInputEdit);
+        const valueRow = document.createElement('div');
+        const valueInputEdit = document.createElement('textarea');
+        valueInputEdit.rows = 3;
+        valueInputEdit.value = entry.value;
+        valueRow.appendChild(valueInputEdit);
+        const buttonsRow = document.createElement('div');
+        buttonsRow.className = 'edit-row';
+        const saveBtn = document.createElement('button');
+        saveBtn.className = 'small-btn save';
+        saveBtn.textContent = 'Save';
+        const cancelBtn = document.createElement('button');
+        cancelBtn.className = 'small-btn';
+        cancelBtn.textContent = 'Cancel';
+        buttonsRow.appendChild(saveBtn);
+        buttonsRow.appendChild(cancelBtn);
+        fields.appendChild(labelRow);
+        fields.appendChild(valueRow);
+        fields.appendChild(buttonsRow);
+        content.appendChild(fields);
+
+        saveBtn.addEventListener('click', async () => {
+          const updated = entries.map(e => e.id === entry.id ? { ...e, label: labelInputEdit.value.trim(), value: valueInputEdit.value.trim() } : e);
+          editingId = null;
+          await saveEntries(updated);
+          showToast('Saved', 'success');
+        });
+        cancelBtn.addEventListener('click', () => {
+          editingId = null;
+          render();
+        });
       }
-      const val = document.createElement('div');
-      val.className = 'card-value';
-      val.textContent = truncate(entry.value);
-      content.appendChild(title);
-      content.appendChild(val);
 
       const actions = document.createElement('div');
       actions.className = 'card-actions';
@@ -295,39 +294,45 @@
       copyBtn.innerHTML = svgCopy();
       copyBtn.addEventListener('click', () => handleCopy(entry.value));
 
-      const menuBtn = document.createElement('button');
-      menuBtn.className = 'icon-btn options-btn';
-      menuBtn.title = 'Options';
-      menuBtn.innerHTML = svgMenu();
-      const menu = document.createElement('div');
-      menu.className = 'menu';
-      const editItem = document.createElement('button');
-      editItem.innerHTML = svgEdit() + '<span class="label">Edit</span>';
-      editItem.addEventListener('click', () => startEdit(entry));
-      const pinItem = document.createElement('button');
-      pinItem.innerHTML = svgPin(entry.pinned) + `<span class="label">${entry.pinned ? 'Unpin' : 'Pin'}</span>`;
-      pinItem.addEventListener('click', () => handlePinToggle(entry.id));
-      const deleteItem = document.createElement('button');
-      deleteItem.innerHTML = svgTrash() + '<span class="label">Delete</span>';
-      deleteItem.addEventListener('click', () => handleDelete(entry.id));
-      menu.appendChild(editItem);
-      menu.appendChild(pinItem);
-      menu.appendChild(deleteItem);
-      menuBtn.appendChild(menu);
-      // Toggle on click; ensure only one open at a time
-      menuBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
+      if (!isEditing) {
+        const menuBtn = document.createElement('button');
+        menuBtn.className = 'icon-btn options-btn';
+        menuBtn.title = 'Options';
+        menuBtn.innerHTML = svgMenu();
+        const menu = document.createElement('div');
+        menu.className = 'menu';
+        const editItem = document.createElement('button');
+        editItem.innerHTML = svgEdit() + '<span class="label">Edit</span>';
+        editItem.addEventListener('click', () => startEdit(entry));
+        const pinItem = document.createElement('button');
+        pinItem.innerHTML = svgPin(entry.pinned) + `<span class=\"label\">${entry.pinned ? 'Unpin' : 'Pin'}</span>`;
+        pinItem.addEventListener('click', () => handlePinToggle(entry.id));
+        const deleteItem = document.createElement('button');
+        deleteItem.innerHTML = svgTrash() + '<span class="label">Delete</span>';
+        deleteItem.addEventListener('click', () => handleDelete(entry.id));
+        menu.appendChild(editItem);
+        menu.appendChild(pinItem);
+        menu.appendChild(deleteItem);
+        menuBtn.appendChild(menu);
+        // Toggle on click; ensure only one open at a time
+        menuBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          if (openMenuCardId === entry.id) {
+            openMenuCardId = null;
+          } else {
+            openMenuCardId = entry.id;
+          }
+          render();
+        });
+        actions.appendChild(menuBtn);
         if (openMenuCardId === entry.id) {
-          openMenuCardId = null;
-        } else {
-          openMenuCardId = entry.id;
+          menu.classList.add('open');
+          card.classList.add('menu-open');
         }
-        render();
-      });
+      }
 
       actions.appendChild(dragHandle);
       actions.appendChild(copyBtn);
-      actions.appendChild(menuBtn);
 
       card.appendChild(content);
       card.appendChild(actions);
