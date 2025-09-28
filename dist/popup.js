@@ -1,0 +1,325 @@
+(function(){
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+  const labelInput = $('#labelInput');
+  const valueInput = $('#valueInput');
+  const searchInput = $('#searchInput');
+  const addButton = $('#addButton');
+  const addQuick = $('#addQuick');
+  const loadingState = $('#loadingState');
+  const emptyState = $('#emptyState');
+  const entriesList = $('#entriesList');
+  const toastContainer = $('#toastContainer');
+
+  let entries = [];
+  let isLoading = true;
+  let filterText = '';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    wireEvents();
+    loadEntries();
+  });
+
+  function wireEvents(){
+    addButton.addEventListener('click', handleAddEntry);
+    addQuick.addEventListener('click', () => {
+      labelInput.value = 'Sample';
+      valueInput.value = 'This is a sample value';
+      handleAddEntry();
+    });
+    labelInput.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); valueInput.focus(); } });
+    valueInput.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); handleAddEntry(); } });
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        filterText = (searchInput.value || '').toLowerCase();
+        render();
+      });
+    }
+  }
+
+  async function loadEntries(){
+    try {
+      const result = await chrome.storage.local.get(['entries']);
+      entries = (result.entries || []).map(e => ({
+        pinned: false,
+        order: 0,
+        ...e
+      }));
+      // Ensure stable order indices
+      entries = applyOrdering(entries);
+    } catch(err){
+      showToast('Failed to load entries', 'error');
+      console.error(err);
+    } finally {
+      isLoading = false;
+      render();
+    }
+  }
+
+  async function saveEntries(next){
+    try {
+      const normalized = applyOrdering(next);
+      await chrome.storage.local.set({ entries: normalized });
+      entries = normalized;
+    } catch(err){
+      showToast('Failed to save', 'error');
+      console.error(err);
+    } finally {
+      render();
+    }
+  }
+
+  function applyOrdering(list){
+    // Pinned first, then by order, then by createdAt desc as fallback
+    const withOrder = list.map((e, idx) => ({ ...e, order: typeof e.order === 'number' ? e.order : idx }));
+    withOrder.sort((a,b) => {
+      if ((b.pinned?1:0) !== (a.pinned?1:0)) return (b.pinned?1:0) - (a.pinned?1:0);
+      if (a.order !== b.order) return a.order - b.order;
+      return (b.createdAt||0) - (a.createdAt||0);
+    });
+    return withOrder.map((e, idx) => ({ ...e, order: idx }));
+  }
+
+  function showToast(message, type){
+    const el = document.createElement('div');
+    el.className = `toast ${type === 'error' ? 'toast-error' : 'toast-success'}`;
+    el.textContent = message;
+    toastContainer.appendChild(el);
+    setTimeout(() => { el.remove(); }, 2200);
+  }
+
+  function truncate(text, max = 120){
+    if(!text) return '';
+    return text.length <= max ? text : text.slice(0, max) + '…';
+  }
+
+  async function handleAddEntry(){
+    const label = (labelInput.value || '').trim();
+    const value = (valueInput.value || '').trim();
+
+    if(!label || !value){
+      showToast('Please enter label and value', 'error');
+      return;
+    }
+
+    const newEntry = {
+      id: String(Date.now()),
+      label,
+      value,
+      createdAt: Date.now(),
+      pinned: false,
+      order: 0
+    };
+
+    labelInput.value = '';
+    valueInput.value = '';
+    labelInput.focus();
+
+    await saveEntries([newEntry, ...entries]);
+    showToast('Entry added', 'success');
+  }
+
+  async function handleDelete(id){
+    const next = entries.filter(e => e.id !== id);
+    await saveEntries(next);
+    showToast('Entry deleted', 'success');
+  }
+
+  async function handleCopy(text){
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied!', 'success');
+    } catch(err){
+      showToast('Copy failed', 'error');
+      console.error(err);
+    }
+  }
+
+  async function handlePinToggle(id){
+    const next = entries.map(e => e.id === id ? { ...e, pinned: !e.pinned } : e);
+    await saveEntries(next);
+    showToast(next.find(e => e.id === id)?.pinned ? 'Pinned' : 'Unpinned', 'success');
+  }
+
+  function startEdit(entry){
+    // Render edit inline by replacing card content area with inputs; saved through events
+    const card = document.querySelector(`[data-id="${entry.id}"]`);
+    if (!card) return;
+    const content = card.querySelector('.content');
+    const actions = card.querySelector('.card-actions');
+    if (!content || !actions) return;
+
+    content.innerHTML = '';
+    const fields = document.createElement('div');
+    fields.className = 'edit-fields';
+    const labelRow = document.createElement('div');
+    const labelInputEdit = document.createElement('input');
+    labelInputEdit.value = entry.label;
+    labelRow.appendChild(labelInputEdit);
+    const valueRow = document.createElement('div');
+    const valueInputEdit = document.createElement('textarea');
+    valueInputEdit.rows = 3;
+    valueInputEdit.value = entry.value;
+    valueRow.appendChild(valueInputEdit);
+    const buttonsRow = document.createElement('div');
+    buttonsRow.className = 'edit-row';
+    const saveBtn = document.createElement('button');
+    saveBtn.className = 'small-btn save';
+    saveBtn.textContent = 'Save';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'small-btn';
+    cancelBtn.textContent = 'Cancel';
+    buttonsRow.appendChild(saveBtn);
+    buttonsRow.appendChild(cancelBtn);
+    fields.appendChild(labelRow);
+    fields.appendChild(valueRow);
+    fields.appendChild(buttonsRow);
+    content.appendChild(fields);
+
+    const original = { label: entry.label, value: entry.value };
+
+    saveBtn.addEventListener('click', async () => {
+      const updated = entries.map(e => e.id === entry.id ? { ...e, label: labelInputEdit.value.trim(), value: valueInputEdit.value.trim() } : e);
+      await saveEntries(updated);
+      showToast('Saved', 'success');
+    });
+    cancelBtn.addEventListener('click', () => {
+      // Re-render to restore card
+      render();
+    });
+  }
+
+  function handleDragStart(e, entry){
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', entry.id);
+    e.currentTarget.classList.add('dragging');
+  }
+  function handleDragOver(e){
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+  async function handleDrop(e, overEntry){
+    e.preventDefault();
+    const draggedId = e.dataTransfer.getData('text/plain');
+    if (!draggedId || draggedId === overEntry.id) return;
+    const draggedIndex = entries.findIndex(x => x.id === draggedId);
+    const overIndex = entries.findIndex(x => x.id === overEntry.id);
+    if (draggedIndex < 0 || overIndex < 0) return;
+    const arr = entries.slice();
+    const [moved] = arr.splice(draggedIndex, 1);
+    arr.splice(overIndex, 0, moved);
+    await saveEntries(arr.map((e, idx) => ({ ...e, order: idx })));
+  }
+  function handleDragEnd(e){
+    e.currentTarget.classList.remove('dragging');
+  }
+
+  function render(){
+    // Loading
+    loadingState.classList.toggle('hidden', !isLoading);
+
+    // Empty
+    const isEmpty = !isLoading && entries.length === 0;
+    emptyState.classList.toggle('hidden', !isEmpty);
+
+    // List
+    entriesList.classList.toggle('hidden', isLoading || isEmpty);
+
+    if(isLoading || isEmpty) return;
+
+    entriesList.innerHTML = '';
+
+    const visible = entries.filter(e => {
+      if (!filterText) return true;
+      const hay = `${e.label}\n${e.value}`.toLowerCase();
+      return hay.includes(filterText);
+    });
+
+    visible.forEach(entry => {
+      const card = document.createElement('div');
+      card.className = 'card' + (entry.pinned ? ' pinned' : '');
+      card.setAttribute('data-id', entry.id);
+      card.setAttribute('draggable', 'true');
+      card.addEventListener('dragstart', (ev) => handleDragStart(ev, entry));
+      card.addEventListener('dragover', handleDragOver);
+      card.addEventListener('drop', (ev) => handleDrop(ev, entry));
+      card.addEventListener('dragend', handleDragEnd);
+
+      const content = document.createElement('div');
+      content.className = 'content';
+      const title = document.createElement('h3');
+      title.className = 'card-title';
+      title.textContent = entry.label;
+      if (entry.pinned){
+        const pinBadge = document.createElement('span');
+        pinBadge.className = 'pin-badge';
+        pinBadge.textContent = 'PINNED';
+        title.appendChild(pinBadge);
+      }
+      const val = document.createElement('div');
+      val.className = 'card-value';
+      val.textContent = truncate(entry.value);
+      content.appendChild(title);
+      content.appendChild(val);
+
+      const actions = document.createElement('div');
+      actions.className = 'card-actions';
+
+      const dragHandle = document.createElement('span');
+      dragHandle.className = 'drag-handle';
+      dragHandle.title = 'Drag to reorder';
+      dragHandle.textContent = '⋮⋮';
+
+      const pinBtn = document.createElement('button');
+      pinBtn.className = 'icon-btn';
+      pinBtn.title = entry.pinned ? 'Unpin' : 'Pin';
+      pinBtn.innerHTML = svgPin(entry.pinned);
+      pinBtn.addEventListener('click', () => handlePinToggle(entry.id));
+
+      const editBtn = document.createElement('button');
+      editBtn.className = 'icon-btn';
+      editBtn.title = 'Edit';
+      editBtn.innerHTML = svgEdit();
+      editBtn.addEventListener('click', () => startEdit(entry));
+
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'icon-btn';
+      copyBtn.title = 'Copy value';
+      copyBtn.innerHTML = svgCopy();
+      copyBtn.addEventListener('click', () => handleCopy(entry.value));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.className = 'icon-btn';
+      deleteBtn.title = 'Delete';
+      deleteBtn.innerHTML = svgTrash();
+      deleteBtn.addEventListener('click', () => handleDelete(entry.id));
+
+      actions.appendChild(dragHandle);
+      actions.appendChild(pinBtn);
+      actions.appendChild(editBtn);
+      actions.appendChild(copyBtn);
+      actions.appendChild(deleteBtn);
+
+      card.appendChild(content);
+      card.appendChild(actions);
+
+      entriesList.appendChild(card);
+    });
+  }
+
+  function svgCopy(){
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+  }
+  function svgTrash(){
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>';
+  }
+  function svgPin(active){
+    const color = active ? 'currentColor' : 'none';
+    const stroke = 'currentColor';
+    return `<svg class="icon" viewBox="0 0 24 24" fill="${color}" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5-7 7-4 1 1-4 7-7z"></path><path d="M2 22l6-6"></path></svg>`;
+  }
+  function svgEdit(){
+    return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>';
+  }
+})();
