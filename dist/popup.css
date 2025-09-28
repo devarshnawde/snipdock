@@ -48,6 +48,9 @@ html, body {
   transition: background .18s ease;
 }
 .primary-btn:hover { background: #0284c7; }
+.secondary-btn { margin-left:8px; background:transparent; color:#e2e8f0; border:1px solid rgba(148,163,184,0.25); padding:10px 12px; border-radius:10px; font-weight:600; cursor:pointer; }
+.secondary-btn:hover { background:#0f172a; }
+.edit-actions { display:flex; align-items:center; }
 .ghost-btn {
   background: transparent; color: #e0f2fe; border: 1px solid rgba(255,255,255,0.35);
   border-radius: 8px; padding: 6px 10px; cursor: pointer; transition: all .18s ease;

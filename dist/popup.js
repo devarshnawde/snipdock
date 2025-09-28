@@ -6,6 +6,7 @@
   const valueInput = $('#valueInput');
   const searchInput = $('#searchInput');
   const addButton = $('#addButton');
+  const cancelEditBtn = document.getElementById('cancelEdit');
   const toggleFormBtn = $('#toggleForm');
   const loadingState = $('#loadingState');
   const emptyState = $('#emptyState');
@@ -27,6 +28,7 @@
 
   function wireEvents(){
     addButton.addEventListener('click', handleAddEntry);
+    if (cancelEditBtn) cancelEditBtn.addEventListener('click', cancelEdit);
     if (toggleFormBtn) toggleFormBtn.addEventListener('click', toggleForm);
     if (fab) fab.addEventListener('click', toggleForm);
     labelInput.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); valueInput.focus(); } });
@@ -122,21 +124,39 @@
       return;
     }
 
-    const newEntry = {
-      id: String(Date.now()),
-      label,
-      value,
-      createdAt: Date.now(),
-      pinned: false,
-      order: 0
-    };
+    if (editingId) {
+      // Update existing
+      const updated = entries.map(e => e.id === editingId ? { ...e, label, value } : e);
+      editingId = null;
+      addButton.textContent = 'Add Entry';
+      if (cancelEditBtn) cancelEditBtn.classList.add('hidden');
+      await saveEntries(updated);
+      showToast('Saved changes', 'success');
+    } else {
+      // Create new
+      const newEntry = {
+        id: String(Date.now()),
+        label,
+        value,
+        createdAt: Date.now(),
+        pinned: false,
+        order: 0
+      };
+      await saveEntries([newEntry, ...entries]);
+      showToast('Entry added', 'success');
+    }
 
     labelInput.value = '';
     valueInput.value = '';
     labelInput.focus();
+  }
 
-    await saveEntries([newEntry, ...entries]);
-    showToast('Entry added', 'success');
+  function cancelEdit(){
+    editingId = null;
+    addButton.textContent = 'Add Entry';
+    if (cancelEditBtn) cancelEditBtn.classList.add('hidden');
+    labelInput.value = '';
+    valueInput.value = '';
   }
 
   async function handleDelete(id){
@@ -164,7 +184,13 @@
   function startEdit(entry){
     openMenuCardId = null;
     editingId = entry.id;
-    render();
+    // Open the shared form, prefill values and switch button text
+    if (addForm.classList.contains('hidden')) addForm.classList.remove('hidden');
+    labelInput.value = entry.label;
+    valueInput.value = entry.value;
+    addButton.textContent = 'Save Changes';
+    if (cancelEditBtn) cancelEditBtn.classList.remove('hidden');
+    setTimeout(() => labelInput.focus(), 0);
   }
 
   function handleDragStart(e, entry){
@@ -231,7 +257,7 @@
 
       const content = document.createElement('div');
       content.className = 'content';
-      const isEditing = editingId === entry.id;
+      const isEditing = false; // cards remain static; shared form handles editing
       if (!isEditing) {
         const title = document.createElement('h3');
         title.className = 'card-title';
@@ -300,7 +326,7 @@
       copyBtn.innerHTML = svgCopy();
       copyBtn.addEventListener('click', () => handleCopy(entry.value));
 
-      if (!isEditing) {
+      if (true) {
         const menuBtn = document.createElement('button');
         menuBtn.className = 'icon-btn options-btn';
         menuBtn.title = 'Options';
