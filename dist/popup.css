@@ -73,9 +73,18 @@ input:focus, textarea:focus { border-color:#22d3ee; box-shadow: 0 0 0 3px rgba(3
 .card-value { font-size: 12px; color:#94a3b8; word-break: break-word; }
 
 .card-actions { margin-left: auto; display:flex; gap: 6px; }
-.icon-btn { border:1px solid rgba(148,163,184,0.18); background:#0b1220; color:#94a3b8; border-radius: 10px; padding: 8px; cursor: pointer; transition: background .18s ease, color .18s ease, border-color .18s ease; }
+.icon-btn { border:1px solid rgba(148,163,184,0.18); background:#0b1220; color:#94a3b8; border-radius: 10px; padding: 8px; cursor: pointer; transition: background .18s ease, color .18s ease, border-color .18s ease; position: relative; }
 .icon-btn:hover { background:#0f172a; color:#22d3ee; border-color: rgba(34,211,238,0.35); }
 .icon { width:16px; height:16px; display:block; }
+.menu { position:absolute; top: 36px; right: 0; background:#0b1220; border:1px solid rgba(148,163,184,0.25); border-radius: 10px; padding:6px; display:none; box-shadow: 0 12px 30px rgba(2,6,23,0.35); }
+.menu.open { display:block; }
+.menu button { display:flex; align-items:center; gap:8px; width:160px; padding:8px 10px; border-radius:8px; border:1px solid transparent; background:transparent; color:#e2e8f0; cursor:pointer; }
+.menu button:hover { background:#0f172a; border-color: rgba(148,163,184,0.25); }
+.menu .label { font-size: 12px; }
+
+/* Floating action button */
+.fab { position: fixed; bottom: 14px; right: 14px; width: 44px; height:44px; border-radius: 50%; border: 1px solid rgba(34,211,238,0.45); background:#0b1220; color:#22d3ee; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow: 0 10px 30px rgba(2,6,23,0.45); }
+.fab:hover { background:#0f172a; }
 
 /* Pinned styling */
 .card.pinned { border-color: rgba(34,211,238,0.6); box-shadow: 0 10px 38px rgba(34,211,238,0.18); }

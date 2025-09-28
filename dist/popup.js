@@ -6,11 +6,13 @@
   const valueInput = $('#valueInput');
   const searchInput = $('#searchInput');
   const addButton = $('#addButton');
-  const addQuick = $('#addQuick');
+  const toggleFormBtn = $('#toggleForm');
   const loadingState = $('#loadingState');
   const emptyState = $('#emptyState');
   const entriesList = $('#entriesList');
   const toastContainer = $('#toastContainer');
+  const addForm = document.getElementById('addForm');
+  const fab = document.getElementById('fab');
 
   let entries = [];
   let isLoading = true;
@@ -23,11 +25,8 @@
 
   function wireEvents(){
     addButton.addEventListener('click', handleAddEntry);
-    addQuick.addEventListener('click', () => {
-      labelInput.value = 'Sample';
-      valueInput.value = 'This is a sample value';
-      handleAddEntry();
-    });
+    if (toggleFormBtn) toggleFormBtn.addEventListener('click', toggleForm);
+    if (fab) fab.addEventListener('click', toggleForm);
     labelInput.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); valueInput.focus(); } });
     valueInput.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); handleAddEntry(); } });
     if (searchInput) {
@@ -35,6 +34,15 @@
         filterText = (searchInput.value || '').toLowerCase();
         render();
       });
+    }
+  }
+
+  function toggleForm(){
+    const isHidden = addForm.classList.contains('hidden');
+    addForm.classList.toggle('hidden', !isHidden);
+    if (isHidden) {
+      // Opening: focus label
+      setTimeout(() => labelInput.focus(), 0);
     }
   }
 
@@ -271,35 +279,39 @@
       dragHandle.title = 'Drag to reorder';
       dragHandle.textContent = '⋮⋮';
 
-      const pinBtn = document.createElement('button');
-      pinBtn.className = 'icon-btn';
-      pinBtn.title = entry.pinned ? 'Unpin' : 'Pin';
-      pinBtn.innerHTML = svgPin(entry.pinned);
-      pinBtn.addEventListener('click', () => handlePinToggle(entry.id));
-
-      const editBtn = document.createElement('button');
-      editBtn.className = 'icon-btn';
-      editBtn.title = 'Edit';
-      editBtn.innerHTML = svgEdit();
-      editBtn.addEventListener('click', () => startEdit(entry));
-
       const copyBtn = document.createElement('button');
       copyBtn.className = 'icon-btn';
       copyBtn.title = 'Copy value';
       copyBtn.innerHTML = svgCopy();
       copyBtn.addEventListener('click', () => handleCopy(entry.value));
 
-      const deleteBtn = document.createElement('button');
-      deleteBtn.className = 'icon-btn';
-      deleteBtn.title = 'Delete';
-      deleteBtn.innerHTML = svgTrash();
-      deleteBtn.addEventListener('click', () => handleDelete(entry.id));
+      const menuBtn = document.createElement('button');
+      menuBtn.className = 'icon-btn';
+      menuBtn.title = 'Options';
+      menuBtn.innerHTML = svgMenu();
+      const menu = document.createElement('div');
+      menu.className = 'menu';
+      const editItem = document.createElement('button');
+      editItem.innerHTML = svgEdit() + '<span class="label">Edit</span>';
+      editItem.addEventListener('click', () => startEdit(entry));
+      const pinItem = document.createElement('button');
+      pinItem.innerHTML = svgPin(entry.pinned) + `<span class="label">${entry.pinned ? 'Unpin' : 'Pin'}</span>`;
+      pinItem.addEventListener('click', () => handlePinToggle(entry.id));
+      const deleteItem = document.createElement('button');
+      deleteItem.innerHTML = svgTrash() + '<span class="label">Delete</span>';
+      deleteItem.addEventListener('click', () => handleDelete(entry.id));
+      menu.appendChild(editItem);
+      menu.appendChild(pinItem);
+      menu.appendChild(deleteItem);
+      menuBtn.appendChild(menu);
+      menuBtn.addEventListener('mouseenter', () => menu.classList.add('open'));
+      menuBtn.addEventListener('mouseleave', () => menu.classList.remove('open'));
+      // Also close menu if mouse leaves the menu itself
+      menu.addEventListener('mouseleave', () => menu.classList.remove('open'));
 
       actions.appendChild(dragHandle);
-      actions.appendChild(pinBtn);
-      actions.appendChild(editBtn);
       actions.appendChild(copyBtn);
-      actions.appendChild(deleteBtn);
+      actions.appendChild(menuBtn);
 
       card.appendChild(content);
       card.appendChild(actions);
@@ -313,6 +325,9 @@
   }
   function svgTrash(){
     return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>';
+  }
+  function svgMenu(){
+    return '<svg class="icon" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg>';
   }
   function svgPin(active){
     const color = active ? 'currentColor' : 'none';

@@ -16,10 +16,10 @@
           <p class="subtitle">Dock for your snippets</p>
         </div>
       </div>
-      <button id="addQuick" class="ghost-btn" title="Add sample">＋</button>
+      <button id="toggleForm" class="ghost-btn" title="New snippet">＋</button>
     </header>
 
-    <section class="form">
+    <section class="form hidden" id="addForm">
       <div class="field search">
         <label for="searchInput">Search</label>
         <input id="searchInput" type="text" placeholder="Filter by label or value" />
@@ -49,6 +49,9 @@
   </div>
 
   <div id="toastContainer" class="toasts"></div>
+  <button id="fab" class="fab" title="Add">
+    <span>＋</span>
+  </button>
 
   <script src="popup.js"></script>
 </body>
