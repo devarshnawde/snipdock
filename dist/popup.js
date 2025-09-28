@@ -218,7 +218,13 @@
       card.className = 'card' + (entry.pinned ? ' pinned' : '');
       card.setAttribute('data-id', entry.id);
       card.setAttribute('draggable', 'true');
-      card.addEventListener('dragstart', (ev) => handleDragStart(ev, entry));
+      card.addEventListener('dragstart', (ev) => {
+        if (ev.target.closest('.icon-btn') || ev.target.closest('.menu')) {
+          ev.preventDefault();
+          return;
+        }
+        handleDragStart(ev, entry);
+      });
       card.addEventListener('dragover', handleDragOver);
       card.addEventListener('drop', (ev) => handleDrop(ev, entry));
       card.addEventListener('dragend', handleDragEnd);
@@ -314,15 +320,24 @@
         menu.appendChild(pinItem);
         menu.appendChild(deleteItem);
         menuBtn.appendChild(menu);
-        // Toggle on click; ensure only one open at a time
+        // Toggle on click; ensure only one open at a time, avoid full re-render flicker
         menuBtn.addEventListener('click', (ev) => {
           ev.stopPropagation();
+          const container = document.getElementById('app');
           if (openMenuCardId === entry.id) {
             openMenuCardId = null;
+            menu.classList.remove('open');
+            card.classList.remove('menu-open');
+            container.classList.remove('actions-hidden');
           } else {
+            // Close any other open menus
+            $$('.menu.open').forEach(m => m.classList.remove('open'));
+            $$('.card.menu-open').forEach(c => c.classList.remove('menu-open'));
             openMenuCardId = entry.id;
+            menu.classList.add('open');
+            card.classList.add('menu-open');
+            container.classList.add('actions-hidden');
           }
-          render();
         });
         actions.appendChild(menuBtn);
         if (openMenuCardId === entry.id) {
@@ -337,11 +352,7 @@
       card.appendChild(content);
       card.appendChild(actions);
 
-      // Reflect menu state
-      if (openMenuCardId === entry.id) {
-        menu.classList.add('open');
-        card.classList.add('menu-open');
-      }
+      // Note: menu open state handled during click without full re-render
       entriesList.appendChild(card);
     });
 

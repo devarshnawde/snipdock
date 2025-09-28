@@ -87,7 +87,7 @@ input:focus, textarea:focus { border-color:#22d3ee; box-shadow: 0 0 0 3px rgba(3
 .menu .label { font-size: 12px; }
 
 /* When any menu is open, hide actions on other cards */
-.actions-hidden .card-actions { visibility: hidden; }
+.actions-hidden .card:not(.menu-open) .card-actions { visibility: hidden; }
 .menu-open .card-actions { visibility: visible; }
 
 /* Floating action button */
