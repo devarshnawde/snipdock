@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "JobFill",
+  "name": "SnipDock",
   "version": "1.0.0",
-  "description": "A simple key-value storage extension for quick access to your data",
+  "description": "SnipDock — a dock for your snippets. Save and grab values fast.",
   "permissions": [
     "storage"
   ],
   "action": {
     "default_popup": "index.html",
-    "default_title": "JobFill"
+    "default_title": "SnipDock"
   },
   "icons": {
     "16": "icons/icon.svg",

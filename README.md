@@ -1,10 +1,10 @@
-# JobFill Chrome Extension
+# SnipDock Chrome Extension
 
-A modern Chrome extension for storing and managing key-value pairs with a clean, intuitive interface.
+SnipDock — a dock for your snippets. Save once, grab fast.
 
 ## Features
 
-- ✅ **Clean Modern UI**: Built with React, TypeScript, and TailwindCSS
+- ✅ **Clean Modern UI**: Nautical theme (navy + teal) with modern cards
 - ✅ **Key-Value Storage**: Store and manage your data with labels and values
 - ✅ **One-Click Copy**: Copy values to clipboard with a single click
 - ✅ **Local Storage**: Data persists locally using Chrome's storage API
@@ -42,11 +42,11 @@ This will create a `dist/` folder with all the compiled files.
 2. Enable "Developer mode" (toggle in top-right)
 3. Click "Load unpacked"
 4. Select the `dist/` folder from this project
-5. The JobFill extension should now appear in your extensions
+5. The SnipDock extension should now appear in your extensions
 
 ### 4. Use the Extension
 
-1. Click the JobFill icon in your Chrome toolbar
+1. Click the SnipDock icon in your Chrome toolbar
 2. Add entries using the form at the top
 3. Copy values by clicking the copy button
 4. Delete entries using the delete button
