@@ -17,6 +17,7 @@
   let entries = [];
   let isLoading = true;
   let filterText = '';
+  let openMenuCardId = null;
 
   document.addEventListener('DOMContentLoaded', () => {
     wireEvents();
@@ -35,6 +36,15 @@
         render();
       });
     }
+    // Close menus on outside click
+    document.addEventListener('click', (e) => {
+      // If click is inside a menu or its button, ignore
+      if (e.target.closest('.menu') || e.target.closest('.options-btn')) return;
+      if (openMenuCardId) {
+        openMenuCardId = null;
+        render();
+      }
+    });
   }
 
   function toggleForm(){
@@ -286,7 +296,7 @@
       copyBtn.addEventListener('click', () => handleCopy(entry.value));
 
       const menuBtn = document.createElement('button');
-      menuBtn.className = 'icon-btn';
+      menuBtn.className = 'icon-btn options-btn';
       menuBtn.title = 'Options';
       menuBtn.innerHTML = svgMenu();
       const menu = document.createElement('div');
@@ -304,10 +314,16 @@
       menu.appendChild(pinItem);
       menu.appendChild(deleteItem);
       menuBtn.appendChild(menu);
-      menuBtn.addEventListener('mouseenter', () => menu.classList.add('open'));
-      menuBtn.addEventListener('mouseleave', () => menu.classList.remove('open'));
-      // Also close menu if mouse leaves the menu itself
-      menu.addEventListener('mouseleave', () => menu.classList.remove('open'));
+      // Toggle on click; ensure only one open at a time
+      menuBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (openMenuCardId === entry.id) {
+          openMenuCardId = null;
+        } else {
+          openMenuCardId = entry.id;
+        }
+        render();
+      });
 
       actions.appendChild(dragHandle);
       actions.appendChild(copyBtn);
@@ -316,8 +332,21 @@
       card.appendChild(content);
       card.appendChild(actions);
 
+      // Reflect menu state
+      if (openMenuCardId === entry.id) {
+        menu.classList.add('open');
+        card.classList.add('menu-open');
+      }
       entriesList.appendChild(card);
     });
+
+    // If a menu is open, hide actions on other cards
+    const container = document.getElementById('app');
+    if (openMenuCardId) {
+      container.classList.add('actions-hidden');
+    } else {
+      container.classList.remove('actions-hidden');
+    }
   }
 
   function svgCopy(){
